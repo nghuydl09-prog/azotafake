@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trắc nghiệm Online</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+</script>
+<style>
+body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+html, body { overflow-x: hidden; }
+.btn { min-height: 44px; }
+.katex { font-size: 1.05em; }
+.q-text { line-height: 1.7; }
+</style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+<header class="bg-blue-600 text-white shadow sticky top-0 z-40">
+  <div class="max-w-6xl mx-auto px-3 py-2 flex items-center justify-between gap-2">
+    <h1 class="text-base sm:text-lg font-bold cursor-pointer truncate" data-action="go-home">📝 Trắc nghiệm Online</h1>
+    <div class="flex gap-1">
+      <button data-action="go-home" class="btn px-2 sm:px-3 py-1 rounded bg-blue-500 hover:bg-blue-400 text-xs sm:text-sm">🏠</button>
+      <button data-action="open-admin" class="btn px-2 sm:px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-xs sm:text-sm">⚙️ Admin</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-3 py-4">
+
+<!-- HOME -->
+<section data-screen="home">
+  <div class="mb-3 flex flex-col sm:flex-row gap-2">
+    <input id="home-search" type="text" placeholder="🔍 Tìm đề..." class="flex-1 px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+    <button data-action="new-quiz" class="btn px-4 py-2 rounded bg-blue-600 text-white font-semibold hover:bg-blue-700">➕ Tạo đề mới</button>
+  </div>
+  <div id="home-stats" class="mb-3 text-sm text-slate-600"></div>
+  <div id="home-loading" class="text-center py-8 text-slate-500">⏳ Đang tải đề...</div>
+  <div id="home-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+  <div id="home-empty" class="hidden text-center py-12">
+    <div class="text-5xl mb-3">📭</div>
+    <p class="text-slate-600 mb-4">Chưa có đề nào.</p>
+    <button data-action="new-quiz" class="btn px-4 py-2 rounded bg-blue-600 text-white font-semibold">➕ Tạo đề đầu tiên</button>
+  </div>
+</section>
+
+<!-- ADMIN LOGIN -->
+<section data-screen="admin-login" class="hidden max-w-md mx-auto mt-8">
+  <div class="bg-white rounded-xl shadow p-5">
+    <h2 class="text-lg font-bold mb-3 text-center">🔐 Đăng nhập Admin</h2>
+    <input id="admin-pwd" type="password" placeholder="Mật khẩu" class="w-full px-3 py-2 rounded border border-slate-300 mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+    <p id="admin-pwd-err" class="hidden text-red-600 text-sm mb-2">Sai mật khẩu!</p>
+    <div class="flex gap-2">
+      <button data-action="go-home" class="btn flex-1 px-3 py-2 rounded bg-slate-200 hover:bg-slate-300">Quay lại</button>
+      <button data-action="admin-do-login" class="btn flex-1 px-3 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">Đăng nhập</button>
+    </div>
+    <p class="text-xs text-slate-500 mt-3 text-center">Mặc định: <code>123456</code></p>
+  </div>
+</section>
+
+<!-- ADMIN -->
+<section data-screen="admin" class="hidden">
+  <div class="flex items-center justify-between mb-3">
+    <h2 id="admin-title" class="text-xl font-bold">Tạo đề mới</h2>
+    <button data-action="go-home" class="btn px-3 py-1 rounded bg-slate-200 hover:bg-slate-300 text-sm">← Trang chủ</button>
+  </div>
+
+  <div class="bg-white rounded-xl shadow p-3 sm:p-4 mb-3">
+    <h3 class="font-bold mb-2">📋 Thông tin đề</h3>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div>
+        <label class="text-xs font-medium">Tên đề *</label>
+        <input id="quiz-name" type="text" class="w-full px-2 py-1.5 rounded border border-slate-300 text-sm">
+      </div>
+      <div>
+        <label class="text-xs font-medium">Mô tả</label>
+        <input id="quiz-desc" type="text" class="w-full px-2 py-1.5 rounded border border-slate-300 text-sm">
+      </div>
+      <div>
+        <label class="text-xs font-medium">Thang điểm</label>
+        <input id="quiz-maxscore" type="number" value="10" min="1" step="0.5" class="w-full px-2 py-1.5 rounded border border-slate-300 text-sm">
+      </div>
+      <div>
+        <label class="text-xs font-medium">Thời gian (phút, 0=∞)</label>
+        <input id="quiz-timelimit" type="number" value="0" min="0" class="w-full px-2 py-1.5 rounded border border-slate-300 text-sm">
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-xl shadow p-3 sm:p-4 mb-3">
+    <div class="flex gap-1 mb-3 border-b border-slate-200">
+      <button data-action="admin-tab" data-tab="text" class="admin-tab px-3 py-2 text-sm font-medium border-b-2 border-blue-600 text-blue-600">📝 Dán văn bản</button>
+      <button data-action="admin-tab" data-tab="pdf" class="admin-tab px-3 py-2 text-sm font-medium border-b-2 border-transparent text-slate-600">📄 Upload PDF</button>
+    </div>
+
+    <div id="admin-tab-text">
+      <textarea id="admin-textarea" rows="10" placeholder="Câu 1: Thủ đô Việt Nam?
+A. Hà Nội
+B. TP.HCM
+C. Đà Nẵng
+D. Huế" class="w-full px-2 py-2 rounded border border-slate-300 font-mono text-xs"></textarea>
+      <button data-action="parse-text" class="btn mt-2 px-4 py-2 rounded bg-indigo-600 text-white font-semibold hover:bg-indigo-700">🔍 Phân tích</button>
+      <p id="parse-text-msg" class="mt-2 text-sm"></p>
+    </div>
+
+    <div id="admin-tab-pdf" class="hidden">
+      <div class="border-2 border-dashed border-slate-300 rounded-lg p-4 text-center">
+        <input id="pdf-file" type="file" accept=".pdf" class="hidden">
+        <button data-action="pick-pdf" class="btn px-4 py-2 rounded bg-blue-600 text-white font-semibold">📤 Chọn file PDF</button>
+        <p class="text-xs text-slate-500 mt-2">Hoặc kéo thả file PDF vào đây</p>
+      </div>
+      <p id="parse-pdf-msg" class="mt-2 text-sm"></p>
+    </div>
+  </div>
+
+  <div id="extracted-images-panel" class="hidden bg-yellow-50 border border-yellow-300 rounded-xl p-3 mb-3">
+    <h3 class="font-bold text-sm mb-2">🖼️ Ảnh trích từ PDF (<span id="extracted-images-count">0</span>)</h3>
+    <div id="extracted-images-grid" class="flex flex-wrap gap-2"></div>
+    <p class="text-xs text-yellow-800 mt-2">💡 Ghi nhớ số thứ tự ảnh để gắn vào câu/phương án.</p>
+  </div>
+
+  <div id="admin-questions" class="space-y-3 mb-3"></div>
+
+  <div class="sticky bottom-2 bg-white rounded-xl shadow-lg p-3 flex gap-2">
+    <button data-action="go-home" class="btn flex-1 px-3 py-2 rounded bg-slate-200 hover:bg-slate-300">Hủy</button>
+    <button data-action="save-quiz" class="btn flex-1 px-3 py-2 rounded bg-green-600 text-white font-semibold hover:bg-green-700">💾 Lưu đề</button>
+  </div>
+</section>
+
+<!-- QUIZ -->
+<section data-screen="quiz" class="hidden">
+  <div class="bg-white rounded-xl shadow p-3 mb-3 flex items-center justify-between gap-2">
+    <div class="min-w-0">
+      <h2 id="quiz-title" class="text-lg font-bold truncate"></h2>
+      <p id="quiz-meta" class="text-xs text-slate-600"></p>
+    </div>
+    <div id="quiz-timer" class="hidden text-right shrink-0">
+      <div class="text-xs text-slate-500">Còn lại</div>
+      <div id="quiz-timer-value" class="text-lg font-bold text-red-600 font-mono">00:00</div>
+    </div>
+  </div>
+  <div id="quiz-questions" class="space-y-3 mb-3"></div>
+  <div class="sticky bottom-2 bg-white rounded-xl shadow-lg p-3">
+    <button data-action="submit-quiz" class="btn w-full px-4 py-3 rounded bg-green-600 text-white font-bold text-base hover:bg-green-700">✅ NỘP BÀI</button>
+  </div>
+</section>
+
+<!-- RESULT -->
+<section data-screen="result" class="hidden">
+  <div class="bg-white rounded-xl shadow p-4 mb-3 text-center">
+    <h2 class="text-lg font-bold mb-1">🎉 Kết quả</h2>
+    <p id="result-quiz-name" class="text-slate-600 text-sm mb-2"></p>
+    <div id="result-score" class="text-4xl font-bold text-blue-600 mb-1"></div>
+    <div id="result-detail" class="text-slate-700 text-sm"></div>
+  </div>
+  <div class="flex flex-col sm:flex-row gap-2 mb-3">
+    <button data-action="retry-quiz" class="btn flex-1 px-3 py-2 rounded bg-blue-600 text-white hover:bg-blue-700 font-semibold">🔄 Làm lại</button>
+    <button data-action="go-home" class="btn flex-1 px-3 py-2 rounded bg-slate-200 hover:bg-slate-300">🏠 Trang chủ</button>
+  </div>
+  <h3 class="font-bold mb-2">📖 Chi tiết</h3>
+  <div id="result-review" class="space-y-3"></div>
+</section>
+
+</main>
+
+<footer class="text-center text-xs text-slate-500 py-6">
+  Trắc nghiệm Online · Dữ liệu lưu trên Supabase
+</footer>
+
+<script>
+(function(){
+'use strict';
+
+// ========== ⚠️ CẤU HÌNH SUPABASE (THAY 2 GIÁ TRỊ NÀY) ==========
+const SUPABASE_URL = 'https://hrxcfpqlxydkwmmxbzpt.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_e52V49k23Y4aXaI-Q8Qyew_UOUXeXdj';
+// =============================================================
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const ADMIN_PASSWORD = '123456';
+
+// ========== STATE ==========
+const state = {
+  quizzesCache: [],       // cache danh sách đề
+  editingQuizId: null,
+  parsedQuestions: [],
+  extractedImages: [],
+  currentQuiz: null,
+  currentQuestions: null,
+  currentAnswers: {},
+  currentResult: null,
+  timerInterval: null,
+  timeRemaining: 0,
+  adminTab: 'text'
+};
+
+// ========== UTILS ==========
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function escapeHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function applyMath(el) {
+  if (typeof renderMathInElement !== 'function') return;
+  try {
+    renderMathInElement(el, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\(', right: '\\)', display: false },
+        { left: '\\[', right: '\\]', display: true }
+      ],
+      throwOnError: false
+    });
+  } catch (e) { console.warn('KaTeX:', e); }
+}
+
+// ========== MAP DB <-> APP ==========
+function dbQuizToApp(row) {
+  return {
+    id: row.id,
+    name: row.name || '',
+    description: row.description || '',
+    maxScore: Number(row.max_score) || 10,
+    timeLimit: Number(row.time_limit) || 0,
+    questions: Array.isArray(row.questions) ? row.questions : [],
+    createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+    updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : Date.now()
+  };
+}
+
+// ========== SUPABASE API ==========
+async function fetchQuizzes() {
+  const { data, error } = await db.from('quizzes').select('*').order('updated_at', { ascending: false });
+  if (error) throw error;
+  state.quizzesCache = (data || []).map(dbQuizToApp);
+  return state.quizzesCache;
+}
+
+async function fetchResultsForQuizzes() {
+  // Lấy toàn bộ results để tính "cao nhất" cho từng quiz
+  const { data, error } = await db.from('results').select('quiz_id, score');
+  if (error) { console.warn('fetchResults:', error); return {}; }
+  const map = {};
+  for (const r of data || []) {
+    const sc = Number(r.score) || 0;
+    if (map[r.quiz_id] === undefined || sc > map[r.quiz_id]) map[r.quiz_id] = sc;
+  }
+  return map;
+}
+
+async function insertResult(quizId, score, correct, total) {
+  const { error } = await db.from('results').insert({
+    quiz_id: quizId, score, correct, total
+  });
+  if (error) console.error('insertResult:', error);
+}
+
+async function upsertQuiz(payload, isEdit) {
+  if (isEdit) {
+    const { error } = await db.from('quizzes')
+      .update({
+        name: payload.name,
+        description: payload.description,
+        max_score: payload.maxScore,
+        time_limit: payload.timeLimit,
+        questions: payload.questions,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', payload.id);
+    if (error) throw error;
+  } else {
+    const { error } = await db.from('quizzes').insert({
+      id: payload.id,
+      name: payload.name,
+      description: payload.description,
+      max_score: payload.maxScore,
+      time_limit: payload.timeLimit,
+      questions: payload.questions,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    });
+    if (error) throw error;
+  }
+}
+
+async function deleteQuizDb(quizId) {
+  const { error } = await db.from('quizzes').delete().eq('id', quizId);
+  if (error) throw error;
+}
+
+async function getQuizById(quizId) {
+  // Ưu tiên cache, nếu không có thì gọi DB
+  let q = state.quizzesCache.find(x => x.id === quizId);
+  if (q) return q;
+  const { data, error } = await db.from('quizzes').select('*').eq('id', quizId).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  q = dbQuizToApp(data);
+  state.quizzesCache.push(q);
+  return q;
+}
+
+// ========== NAVIGATION ==========
+function showScreen(name) {
+  document.querySelectorAll('[data-screen]').forEach(el => {
+    el.classList.toggle('hidden', el.dataset.screen !== name);
+  });
+  if (name !== 'quiz' && state.timerInterval) {
+    clearInterval(state.timerInterval);
+    state.timerInterval = null;
+  }
+  window.scrollTo(0, 0);
+}
+
+// ========== HOME ==========
+async function renderHome() {
+  const loading = document.getElementById('home-loading');
+  const grid = document.getElementById('home-grid');
+  const empty = document.getElementById('home-empty');
+  const stats = document.getElementById('home-stats');
+
+  loading.classList.remove('hidden');
+  grid.innerHTML = '';
+  empty.classList.add('hidden');
+  stats.textContent = '';
+
+  try {
+    await fetchQuizzes();
+    const bestMap = await fetchResultsForQuizzes();
+    loading.classList.add('hidden');
+
+    const search = (document.getElementById('home-search')?.value || '').toLowerCase().trim();
+    const quizzes = state.quizzesCache;
+    const filtered = search
+      ? quizzes.filter(q => (q.name || '').toLowerCase().includes(search))
+      : quizzes;
+
+    stats.textContent = `Tổng: ${quizzes.length} đề` + (search ? ` · Tìm thấy: ${filtered.length}` : '');
+
+    if (quizzes.length === 0) {
+      empty.classList.remove('hidden');
+      return;
+    }
+
+    if (filtered.length === 0) {
+      grid.innerHTML = '<div class="col-span-full text-center text-slate-500 py-6">Không tìm thấy đề phù hợp.</div>';
+      return;
+    }
+
+    grid.innerHTML = filtered.map(q => {
+      const best = bestMap[q.id] !== undefined ? bestMap[q.id].toFixed(2) : null;
+      const dateStr = q.updatedAt ? new Date(q.updatedAt).toLocaleDateString('vi-VN') : '';
+      return `
+        <div class="bg-white rounded-xl shadow p-3 flex flex-col">
+          <h3 class="font-bold mb-1 break-words">${escapeHtml(q.name || '(Chưa đặt tên)')}</h3>
+          ${q.description ? `<p class="text-xs text-slate-600 mb-1 break-words">${escapeHtml(q.description)}</p>` : ''}
+          <div class="text-xs text-slate-500 mb-2 space-y-0.5">
+            <div>📝 ${(q.questions || []).length} câu</div>
+            <div>🎯 Thang: ${q.maxScore}</div>
+            ${q.timeLimit > 0 ? `<div>⏱️ ${q.timeLimit} phút</div>` : ''}
+            ${best !== null ? `<div>🏆 Cao nhất: <b class="text-green-600">${best}</b></div>` : ''}
+            <div>📅 ${dateStr}</div>
+          </div>
+          <div class="mt-auto grid grid-cols-2 gap-1">
+            <button data-action="start-quiz" data-quiz-id="${q.id}" class="btn col-span-2 px-2 py-1.5 rounded bg-blue-600 text-white hover:bg-blue-700 font-semibold text-sm">▶️ Làm bài</button>
+            <button data-action="edit-quiz" data-quiz-id="${q.id}" class="btn px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-xs">✏️ Sửa</button>
+            <button data-action="delete-quiz" data-quiz-id="${q.id}" class="btn px-2 py-1 rounded bg-red-100 text-red-700 hover:bg-red-200 text-xs">🗑️ Xóa</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    loading.classList.add('hidden');
+    console.error('renderHome:', err);
+    grid.innerHTML = `<div class="col-span-full text-center text-red-600 py-6">
+      ❌ Không tải được đề: ${escapeHtml(err.message)}<br>
+      <span class="text-xs text-slate-500">Kiểm tra SUPABASE_URL / ANON_KEY / RLS.</span>
+    </div>`;
+  }
+}
+
+// ========== PARSE TEXT ==========
+function parseTextQuestions(text) {
+  if (!text || typeof text !== 'string') {
+    return { questions: [], invalid: [], warnings: ['Không có nội dung'] };
+  }
+  const questions = [], invalid = [], warnings = [];
+  let current = null, currentItem = null, stop = false;
+
+  const reQ = /^c[âa]u\s*(\d+)\s*(?:\([^)]*\))?\s*[:.)\-–—]?\s*(.*)$/i;
+  const reOptUpper1 = /^\(?([A-D])\)?\s*[.,:/\-–—]\s*(.+)$/;
+  const reOptUpper2 = /^\(?([A-D])\)?\s+(.+)$/;
+  const reOptLower1 = /^\(?([a-d])\)?\s*[.,:/\-–—]\s*(.+)$/;
+  const reOptLower2 = /^\(?([a-d])\)?\s+(.+)$/;
+  const reSt = /^\(?([a-d])\)\s*(.+)$/;
+  const reSec = /^PH[ẦA]N\s+(I{1,3}|IV|V|1|2|3|4)\b/i;
+  const reEssay = /^T[ỰU]\s*LU[ẬA]N/i;
+  const reSkip = /^(?:S[ỞO]\s+GI[ÁA]O|B[ỘO]\s+GI[ÁA]O|N[ĂA]M\s+H[ỌO]C|M[ÔO]N\s*[:：]|TH[ỜO]I\s+GIAN|NG[ÀA]Y\s+\d|M[ÃA]\s+Đ[ỀE]|H[ỌO][,\s]+T[ÊE]N|S[ỐO]\s+B[ÁA]O\s+DANH|TRANG\s+\d|Đ[ỀE]\s+(?:CH[ÍI]NH\s+TH[ỨU]C|KI[ỂE]M\s+TRA)|KI[ỂE]M\s+TRA\s+(?:CU[ỐO]I|GI[ỮU]A|H[ỌO]C)|TH[ÍI]\s+SINH\s+TR[ẢA]\s+L[ỜO]I|^\(Th[íi]\s+sinh|^\([^)]*\)\s*$|(?:H[ẾE]T)\s*$)/i;
+
+  const rawLines = text.replace(/\u00A0/g, ' ').split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+
+  function finalizeQuestion(q, qArr, invArr) {
+    if (q.type === null) {
+      if (q.options.length >= 2) q.type = 'single';
+      else if (q.statements.length >= 1) q.type = 'truefalse';
+      else q.type = 'short';
+    }
+    if (q.type === 'single') {
+      if (q.options.length < 2) { invArr.push({ text: (q.text || '').slice(0, 60), reason: `Thiếu phương án` }); return; }
+      q.statements = [];
+    } else if (q.type === 'truefalse') {
+      if (q.statements.length < 4) { invArr.push({ text: (q.text || '').slice(0, 60), reason: `Thiếu ý Đ/S` }); return; }
+      q.statements = q.statements.slice(0, 4);
+      q.options = [];
+    } else if (q.type === 'short') { q.options = []; q.statements = []; }
+    qArr.push(q);
+  }
+
+  function trySplitMultipleOptions(line) {
+    const reOpt = /(?:^|\s)([A-D])\s*[.,:/\-–—]\s*/g;
+    const matches = [...line.matchAll(reOpt)];
+    if (matches.length >= 2 && matches[0].index === 0) {
+      const result = [];
+      for (let i = 0; i < matches.length; i++) {
+        const m = matches[i];
+        const start = m.index + m[0].length;
+        const end = i + 1 < matches.length ? matches[i + 1].index : line.length;
+        const t = line.slice(start, end).trim();
+        if (t) result.push({ letter: m[1], text: t });
+      }
+      return result.length >= 2 ? result : null;
+    }
+    return null;
+  }
+
+  function matchOption(line, isUpper) {
+    const r1 = isUpper ? reOptUpper1 : reOptLower1;
+    const r2 = isUpper ? reOptUpper2 : reOptLower2;
+    let m = line.match(r1); if (!m) m = line.match(r2);
+    return m ? { letter: m[1], text: m[2] } : null;
+  }
+
+  for (const line of rawLines) {
+    if (stop) break;
+    if (reSkip.test(line)) continue;
+
+    const sm = line.match(reSec);
+    if (sm) {
+      if (current) { finalizeQuestion(current, questions, invalid); current = null; currentItem = null; }
+      const sec = sm[1].toUpperCase();
+      if (sec === 'IV' || sec === '4') { warnings.push('Gặp PHẦN IV → dừng.'); stop = true; }
+      continue;
+    }
+    if (reEssay.test(line)) {
+      if (current) { finalizeQuestion(current, questions, invalid); current = null; currentItem = null; }
+      warnings.push('Gặp TỰ LUẬN → dừng.'); stop = true; continue;
+    }
+
+    const qm = line.match(reQ);
+    if (qm) {
+      if (current) finalizeQuestion(current, questions, invalid);
+      current = { id: uid(), type: null, text: (qm[2] || '').trim(), questionImage: null,
+        options: [], statements: [], correctOptionId: null, correctAnswer: null, tolerance: 0 };
+      currentItem = null; continue;
+    }
+
+    if (current && current.type !== 'truefalse') {
+      const multi = trySplitMultipleOptions(line);
+      if (multi) {
+        if (current.type === null) current.type = 'single';
+        if (current.type === 'single') {
+          for (const o of multi) current.options.push({ id: uid(), text: o.text, image: null });
+          currentItem = null; continue;
+        }
+      }
+    }
+
+    if (current && current.type !== 'truefalse') {
+      const om = matchOption(line, true);
+      if (om) {
+        if (current.type === null) current.type = 'single';
+        if (current.type === 'single') {
+          const opt = { id: uid(), text: om.text.trim(), image: null };
+          current.options.push(opt);
+          currentItem = { kind: 'option', ref: opt }; continue;
+        }
+      }
+    }
+
+    if (current) {
+      const stm = line.match(reSt);
+      if (stm) {
+        if (current.type === 'single') {
+          const opt = { id: uid(), text: stm[2].trim(), image: null };
+          current.options.push(opt);
+          currentItem = { kind: 'option', ref: opt }; continue;
+        } else {
+          if (current.type === null) current.type = 'truefalse';
+          if (current.type === 'truefalse') {
+            const st = { id: uid(), text: stm[2].trim(), image: null, correct: null };
+            current.statements.push(st);
+            currentItem = { kind: 'statement', ref: st }; continue;
+          }
+        }
+      }
+    }
+
+    if (current && current.type !== 'truefalse') {
+      const om = matchOption(line, false);
+      if (om) {
+        if (current.type === null) current.type = 'single';
+        if (current.type === 'single') {
+          const opt = { id: uid(), text: om.text.trim(), image: null };
+          current.options.push(opt);
+          currentItem = { kind: 'option', ref: opt }; continue;
+        }
+      }
+    }
+
+    if (current) {
+      if (currentItem) currentItem.ref.text += ' ' + line;
+      else current.text += (current.text ? ' ' : '') + line;
+    }
+  }
+  if (current) finalizeQuestion(current, questions, invalid);
+  return { questions, invalid, warnings };
+}
+
+// ========== PARSE PDF ==========
+async function extractImagesFromPage(page) {
+  const images = [];
+  try {
+    const opList = await page.getOperatorList();
+    for (let i = 0; i < opList.fnArray.length; i++) {
+      const fn = opList.fnArray[i];
+      if (fn === pdfjsLib.OPS.paintImageXObject || fn === pdfjsLib.OPS.paintJpegXObject) {
+        const imgName = opList.argsArray[i][0];
+        try {
+          const img = await new Promise((resolve) => {
+            const t = setTimeout(() => resolve(null), 1500);
+            try { page.objs.get(imgName, (obj) => { clearTimeout(t); resolve(obj); }); }
+            catch (e) { clearTimeout(t); resolve(null); }
+          });
+          if (img && img.width && img.height && img.data) {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width; canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            const imageData = ctx.createImageData(img.width, img.height);
+            imageData.data.set(img.data);
+            ctx.putImageData(imageData, 0, 0);
+            images.push(canvas.toDataURL('image/png'));
+          }
+        } catch (e) { console.warn('Skip image', imgName, e); }
+      }
+    }
+  } catch (e) { console.warn('extractImages:', e); }
+  return images;
+}
+
+async function parsePDFFile(file) {
+  if (!window.pdfjsLib) throw new Error('pdf.js chưa tải xong. Thử lại.');
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const allLines = [], allImages = [], warnings = [];
+
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const textContent = await page.getTextContent();
+    const items = textContent.items.filter(it => it.str && it.str.trim())
+      .map(it => ({ str: it.str, x: it.transform[4], y: it.transform[5] }));
+    items.sort((a, b) => b.y - a.y || a.x - b.x);
+    const groups = [];
+    for (const it of items) {
+      const last = groups[groups.length - 1];
+      if (last && Math.abs(last.y - it.y) <= 3) last.items.push(it);
+      else groups.push({ y: it.y, items: [it] });
+    }
+    for (const g of groups) {
+      g.items.sort((a, b) => a.x - b.x);
+      const line = g.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+      if (line) allLines.push({ page: p, y: g.y, text: line });
+    }
+    try {
+      const imgs = await extractImagesFromPage(page);
+      for (const d of imgs) allImages.push({ page: p, dataURL: d });
+    } catch (e) { warnings.push(`Ảnh trang ${p} lỗi`); }
+  }
+  const fullText = allLines.map(l => l.text).join('\n');
+  const pr = parseTextQuestions(fullText);
+  return { questions: pr.questions, invalid: pr.invalid, warnings: pr.warnings.concat(warnings), images: allImages };
+}
+
+// ========== ADMIN ==========
+function openAdminLogin() {
+  document.getElementById('admin-pwd').value = '';
+  document.getElementById('admin-pwd-err').classList.add('hidden');
+  showScreen('admin-login');
+  setTimeout(() => document.getElementById('admin-pwd').focus(), 100);
+}
+
+function doAdminLogin() {
+  if (document.getElementById('admin-pwd').value === ADMIN_PASSWORD) openAdmin(null);
+  else document.getElementById('admin-pwd-err').classList.remove('hidden');
+}
+
+async function openAdmin(quizId) {
+  state.editingQuizId = quizId || null;
+  state.parsedQuestions = [];
+  state.extractedImages = [];
+  state.adminTab = 'text';
+
+  const quiz = quizId ? await getQuizById(quizId) : null;
+
+  document.getElementById('admin-title').textContent = quiz ? 'Sửa đề' : 'Tạo đề mới';
+  document.getElementById('quiz-name').value = quiz?.name || '';
+  document.getElementById('quiz-desc').value = quiz?.description || '';
+  document.getElementById('quiz-maxscore').value = quiz?.maxScore || 10;
+  document.getElementById('quiz-timelimit').value = quiz?.timeLimit || 0;
+  document.getElementById('admin-textarea').value = '';
+  document.getElementById('parse-text-msg').textContent = '';
+  document.getElementById('parse-pdf-msg').textContent = '';
+  document.getElementById('extracted-images-panel').classList.add('hidden');
+
+  if (quiz) {
+    state.parsedQuestions = (quiz.questions || []).map(q => ({
+      id: q.id || uid(),
+      type: q.type || 'single',
+      text: q.text || '',
+      questionImage: q.questionImage || null,
+      options: (q.options || []).map(o => ({ id: o.id, text: o.text, image: o.image || null })),
+      statements: (q.statements || []).map(s => ({ id: s.id, text: s.text, image: s.image || null, correct: s.correct })),
+      correctOptionId: q.correctOptionId || null,
+      correctAnswer: q.correctAnswer != null ? q.correctAnswer : null,
+      tolerance: q.tolerance || 0
+    }));
+  }
+
+  setAdminTab('text');
+  renderAdminQuestions();
+  showScreen('admin');
+}
+
+function setAdminTab(tab) {
+  state.adminTab = tab;
+  document.getElementById('admin-tab-text').classList.toggle('hidden', tab !== 'text');
+  document.getElementById('admin-tab-pdf').classList.toggle('hidden', tab !== 'pdf');
+  document.querySelectorAll('.admin-tab').forEach(btn => {
+    const a = btn.dataset.tab === tab;
+    btn.classList.toggle('border-blue-600', a);
+    btn.classList.toggle('text-blue-600', a);
+    btn.classList.toggle('border-transparent', !a);
+    btn.classList.toggle('text-slate-600', !a);
+  });
+}
+
+function doParseText() {
+  const text = document.getElementById('admin-textarea').value;
+  const msg = document.getElementById('parse-text-msg');
+  if (!text.trim()) {
+    msg.className = 'mt-2 text-sm text-red-600';
+    msg.textContent = '⚠️ Vui lòng dán nội dung.'; return;
+  }
+  try {
+    const r = parseTextQuestions(text);
+    state.parsedQuestions = r.questions;
+    renderAdminQuestions();
+    msg.className = 'mt-2 text-sm ' + (r.questions.length > 0 ? 'text-green-600' : 'text-red-600');
+    let info = `✅ ${r.questions.length} câu hợp lệ`;
+    if (r.invalid.length) info += ` · ⚠️ ${r.invalid.length} câu lỗi bỏ qua`;
+    if (r.warnings.length) info += ` · ℹ️ ${r.warnings[0]}`;
+    msg.textContent = info;
+  } catch (e) {
+    msg.className = 'mt-2 text-sm text-red-600';
+    msg.textContent = '❌ Lỗi: ' + e.message;
+  }
+}
+
+async function doParsePDF(file) {
+  const msg = document.getElementById('parse-pdf-msg');
+  msg.className = 'mt-2 text-sm text-slate-600';
+  msg.textContent = '⏳ Đang đọc PDF...';
+  if (file.size > 10 * 1024 * 1024 && !confirm('File > 10MB, có thể chậm. Tiếp tục?')) {
+    msg.textContent = 'Đã hủy.'; return;
+  }
+  try {
+    const r = await parsePDFFile(file);
+    state.parsedQuestions = r.questions;
+    state.extractedImages = r.images.map(i => i.dataURL);
+    renderAdminQuestions();
+    renderExtractedImages();
+    let info = `✅ ${r.questions.length} câu · ${r.images.length} ảnh`;
+    if (r.invalid.length) info += ` · ⚠️ ${r.invalid.length} câu lỗi`;
+    msg.className = 'mt-2 text-sm ' + (r.questions.length > 0 ? 'text-green-600' : 'text-red-600');
+    msg.textContent = info;
+  } catch (e) {
+    console.error(e);
+    msg.className = 'mt-2 text-sm text-red-600';
+    msg.textContent = '❌ Lỗi PDF: ' + e.message;
+  }
+}
+
+function renderExtractedImages() {
+  const panel = document.getElementById('extracted-images-panel');
+  const grid = document.getElementById('extracted-images-grid');
+  if (state.extractedImages.length === 0) { panel.classList.add('hidden'); return; }
+  panel.classList.remove('hidden');
+  document.getElementById('extracted-images-count').textContent = state.extractedImages.length;
+  grid.innerHTML = state.extractedImages.map((d, i) => `
+    <div class="border rounded bg-white p-1">
+      <img src="${d}" class="w-16 h-16 object-contain" alt="Ảnh ${i+1}">
+      <div class="text-xs text-center">#${i+1}</div>
+    </div>
+  `).join('');
+}
+
+function renderAdminQuestions() {
+  const c = document.getElementById('admin-questions');
+  if (state.parsedQuestions.length === 0) { c.innerHTML = ''; return; }
+  c.innerHTML = state.parsedQuestions.map((q, i) => renderAdminQuestion(q, i)).join('');
+}
+
+function renderAdminQuestion(q, idx) {
+  const badge = {
+    single: '<span class="text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-700">Trắc nghiệm</span>',
+    truefalse: '<span class="text-xs px-2 py-0.5 rounded bg-purple-100 text-purple-700">Đúng/Sai</span>',
+    short: '<span class="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700">Trả lời ngắn</span>'
+  }[q.type] || '';
+  const hasImages = state.extractedImages.length > 0;
+
+  let qImgHtml = '';
+  if (q.questionImage) {
+    qImgHtml = `<div class="mb-2 flex items-start gap-2">
+      <img src="${q.questionImage}" class="max-h-24 rounded border" alt="">
+      <button data-action="detach-image" data-q-idx="${idx}" data-target="question" class="text-xs text-red-600 hover:underline">Xóa ảnh</button>
+    </div>`;
+  } else if (hasImages) {
+    qImgHtml = `<button data-action="attach-image" data-q-idx="${idx}" data-target="question" class="text-xs text-blue-600 hover:underline mb-2 inline-block">🖼️ Gắn ảnh câu</button>`;
+  }
+
+  let body = '';
+  if (q.type === 'single') {
+    body = q.options.map((o, oi) => {
+      const isC = q.correctOptionId === o.id;
+      const letter = 'ABCD'[oi] || '?';
+      const oImg = o.image
+        ? `<div class="mt-1 flex items-center gap-2"><img src="${o.image}" class="max-h-16 rounded border"><button data-action="detach-image" data-q-idx="${idx}" data-opt-id="${o.id}" data-target="option" class="text-xs text-red-600">Xóa</button></div>`
+        : (hasImages ? `<button data-action="attach-image" data-q-idx="${idx}" data-opt-id="${o.id}" data-target="option" class="text-xs text-blue-600 hover:underline ml-1">🖼️</button>` : '');
+      return `
+        <div class="mb-1">
+          <div class="flex items-start gap-2">
+            <button data-action="select-correct" data-q-idx="${idx}" data-opt-id="${o.id}"
+              class="btn shrink-0 w-10 px-2 py-1 rounded font-bold text-sm border-2 ${isC ? 'bg-green-600 text-white border-green-600' : 'bg-white border-slate-300 hover:border-green-500'}">${letter}</button>
+            <input data-field="opt-text" data-q-idx="${idx}" data-opt-id="${o.id}" type="text" value="${escapeHtml(o.text)}"
+              class="flex-1 px-2 py-1 rounded border border-slate-300 text-sm">
+            ${oImg}
+          </div>
+        </div>
+      `;
+    }).join('');
+  } else if (q.type === 'truefalse') {
+    body = q.statements.map((s, si) => {
+      const letter = 'abcd'[si] || '?';
+      const c = s.correct;
+      const sImg = s.image
+        ? `<div class="mt-1"><img src="${s.image}" class="max-h-16 rounded border"><button data-action="detach-image" data-q-idx="${idx}" data-st-id="${s.id}" data-target="statement" class="text-xs text-red-600 ml-1">Xóa</button></div>`
+        : (hasImages ? `<button data-action="attach-image" data-q-idx="${idx}" data-st-id="${s.id}" data-target="statement" class="text-xs text-blue-600 hover:underline ml-1">🖼️</button>` : '');
+      return `
+        <div class="mb-1">
+          <div class="flex items-start gap-2">
+            <span class="shrink-0 w-5 font-bold text-sm pt-1">${letter})</span>
+            <input data-field="st-text" data-q-idx="${idx}" data-st-id="${s.id}" type="text" value="${escapeHtml(s.text)}"
+              class="flex-1 px-2 py-1 rounded border border-slate-300 text-sm">
+            <button data-action="set-st-correct" data-q-idx="${idx}" data-st-id="${s.id}" data-value="true"
+              class="btn shrink-0 px-2 py-1 rounded text-xs font-semibold ${c === true ? 'bg-green-600 text-white' : 'bg-slate-100 hover:bg-green-100'}">Đ</button>
+            <button data-action="set-st-correct" data-q-idx="${idx}" data-st-id="${s.id}" data-value="false"
+              class="btn shrink-0 px-2 py-1 rounded text-xs font-semibold ${c === false ? 'bg-red-600 text-white' : 'bg-slate-100 hover:bg-red-100'}">S</button>
+            ${sImg}
+          </div>
+        </div>
+      `;
+    }).join('');
+  } else if (q.type === 'short') {
+    body = `
+      <div class="flex flex-wrap gap-2 items-center">
+        <label class="text-sm">Đáp án:</label>
+        <input data-field="short-answer" data-q-idx="${idx}" type="number" step="any" value="${q.correctAnswer != null ? q.correctAnswer : ''}"
+          class="w-24 px-2 py-1 rounded border border-slate-300 text-sm">
+        <label class="text-sm">Dung sai:</label>
+        <input data-field="short-tolerance" data-q-idx="${idx}" type="number" step="any" value="${q.tolerance || 0}"
+          class="w-20 px-2 py-1 rounded border border-slate-300 text-sm">
+      </div>
+    `;
+  }
+
+  return `
+    <div class="bg-white rounded-xl shadow p-3">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-bold text-sm">Câu ${idx+1}</span>${badge}
+        </div>
+        <button data-action="remove-question" data-q-idx="${idx}" class="text-red-600 text-xs hover:underline">Xóa</button>
+      </div>
+      <textarea data-field="q-text" data-q-idx="${idx}" rows="2"
+        class="w-full px-2 py-1 rounded border border-slate-300 text-sm mb-2">${escapeHtml(q.text)}</textarea>
+      ${qImgHtml}${body}
+      ${hasCorrectAnswer(q) ? '' : '<p class="text-xs text-orange-600 mt-1">⚠️ Chưa có đáp án đúng</p>'}
+    </div>
+  `;
+}
+
+function hasCorrectAnswer(q) {
+  if (q.type === 'single') return !!q.correctOptionId;
+  if (q.type === 'truefalse') return q.statements.every(s => s.correct !== null && s.correct !== undefined);
+  if (q.type === 'short') return q.correctAnswer !== null && q.correctAnswer !== undefined && q.correctAnswer !== '';
+  return false;
+}
+
+async function saveQuizFromAdmin() {
+  const name = document.getElementById('quiz-name').value.trim();
+  if (!name) { alert('Vui lòng nhập tên đề!'); return; }
+  if (state.parsedQuestions.length === 0) { alert('Chưa có câu hỏi!'); return; }
+  const missing = state.parsedQuestions.filter(q => !hasCorrectAnswer(q)).length;
+  if (missing > 0 && !confirm(`Còn ${missing} câu chưa có đáp án đúng. Vẫn lưu?`)) return;
+
+  const payload = {
+    id: state.editingQuizId || uid(),
+    name,
+    description: document.getElementById('quiz-desc').value.trim(),
+    maxScore: Number(document.getElementById('quiz-maxscore').value) || 10,
+    timeLimit: Number(document.getElementById('quiz-timelimit').value) || 0,
+    questions: state.parsedQuestions.map(q => {
+      const base = { id: q.id, type: q.type, text: q.text, questionImage: q.questionImage || null };
+      if (q.type === 'single') {
+        base.options = q.options.map(o => ({ id: o.id, text: o.text, image: o.image || null }));
+        base.correctOptionId = q.correctOptionId;
+      } else if (q.type === 'truefalse') {
+        base.statements = q.statements.map(s => ({ id: s.id, text: s.text, image: s.image || null, correct: s.correct }));
+      } else {
+        base.correctAnswer = q.correctAnswer != null ? Number(q.correctAnswer) : null;
+        base.tolerance = Number(q.tolerance) || 0;
+      }
+      return base;
+    })
+  };
+
+  try {
+    await upsertQuiz(payload, !!state.editingQuizId);
+    alert('✅ Đã lưu lên Supabase!');
+    state.editingQuizId = null;
+    state.parsedQuestions = [];
+    await renderHome();
+    showScreen('home');
+  } catch (e) {
+    console.error(e);
+    alert('❌ Lưu thất bại: ' + e.message);
+  }
+}
+
+async function deleteQuiz(quizId) {
+  if (!confirm('Xóa đề này? Không thể hoàn tác.')) return;
+  try {
+    await deleteQuizDb(quizId);
+    await renderHome();
+  } catch (e) {
+    alert('❌ Xóa thất bại: ' + e.message);
+  }
+}
+
+// ========== QUIZ ==========
+async function startQuiz(quizId) {
+  let quiz;
+  try { quiz = await getQuizById(quizId); }
+  catch (e) { alert('Lỗi tải đề: ' + e.message); return; }
+  if (!quiz) { alert('Không tìm thấy đề'); return; }
+  if (!quiz.questions || quiz.questions.length === 0) { alert('Đề không có câu hỏi'); return; }
+
+  state.currentQuiz = quiz;
+  state.currentAnswers = {};
+  state.currentQuestions = shuffle(quiz.questions).map(q => {
+    const copy = { ...q };
+    if (q.type === 'single') copy.options = shuffle(q.options || []);
+    else if (q.type === 'truefalse') copy.statements = shuffle(q.statements || []);
+    return copy;
+  });
+
+  renderQuizScreen();
+
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  if (quiz.timeLimit > 0) {
+    state.timeRemaining = quiz.timeLimit * 60;
+    document.getElementById('quiz-timer').classList.remove('hidden');
+    updateTimerDisplay();
+    state.timerInterval = setInterval(() => {
+      state.timeRemaining--;
+      updateTimerDisplay();
+      if (state.timeRemaining <= 0) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+        alert('⏰ Hết giờ! Tự động nộp.');
+        submitQuiz(true);
+      }
+    }, 1000);
+  } else {
+    document.getElementById('quiz-timer').classList.add('hidden');
+  }
+  showScreen('quiz');
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(state.timeRemaining / 60);
+  const s = state.timeRemaining % 60;
+  document.getElementById('quiz-timer-value').textContent =
+    `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function renderQuizScreen() {
+  const quiz = state.currentQuiz;
+  if (!quiz) return;
+  document.getElementById('quiz-title').textContent = quiz.name;
+  document.getElementById('quiz-meta').textContent = `${state.currentQuestions.length} câu · ${quiz.maxScore} điểm`;
+  const c = document.getElementById('quiz-questions');
+  c.innerHTML = state.currentQuestions.map((q, i) => renderQuizQuestion(q, i)).join('');
+  c.querySelectorAll('[data-math]').forEach(applyMath);
+}
+
+function renderQuizQuestion(q, idx) {
+  const ans = state.currentAnswers[q.id];
+  const qImg = q.questionImage ? `<img src="${q.questionImage}" class="max-w-full my-2 rounded border" alt="">` : '';
+  let body = '';
+  if (q.type === 'single') {
+    body = q.options.map((o, oi) => {
+      const isSel = ans === o.id;
+      const letter = 'ABCD'[oi] || '?';
+      const oImg = o.image ? `<img src="${o.image}" class="block max-w-full mt-1 rounded" alt="">` : '';
+      return `
+        <button data-action="pick-single" data-q-id="${q.id}" data-opt-id="${o.id}"
+          class="btn w-full text-left px-3 py-2 rounded border-2 ${isSel ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-slate-300 hover:border-blue-500'} text-sm mb-1">
+          <span class="font-bold mr-2">${letter}.</span><span data-math>${escapeHtml(o.text)}</span>${oImg}
+        </button>
+      `;
+    }).join('');
+  } else if (q.type === 'truefalse') {
+    body = q.statements.map((s, si) => {
+      const letter = 'abcd'[si] || '?';
+      const val = ans && ans[s.id];
+      const sImg = s.image ? `<img src="${s.image}" class="block max-w-full mt-1 rounded" alt="">` : '';
+      return `
+        <div class="flex items-start gap-2 mb-2">
+          <span class="shrink-0 w-5 font-bold text-sm pt-1">${letter})</span>
+          <div class="flex-1 text-sm" data-math>${escapeHtml(s.text)}${sImg}</div>
+          <button data-action="pick-tf" data-q-id="${q.id}" data-st-id="${s.id}" data-value="true"
+            class="btn shrink-0 px-2 py-1 rounded text-xs font-semibold ${val === true ? 'bg-blue-600 text-white' : 'bg-slate-100 hover:bg-blue-100'}">Đúng</button>
+          <button data-action="pick-tf" data-q-id="${q.id}" data-st-id="${s.id}" data-value="false"
+            class="btn shrink-0 px-2 py-1 rounded text-xs font-semibold ${val === false ? 'bg-blue-600 text-white' : 'bg-slate-100 hover:bg-blue-100'}">Sai</button>
+        </div>
+      `;
+    }).join('');
+  } else if (q.type === 'short') {
+    body = `
+      <input data-field="short-answer-quiz" data-q-id="${q.id}" type="number" step="any"
+        value="${ans != null ? escapeHtml(ans) : ''}" placeholder="Nhập đáp án..."
+        class="w-full px-3 py-2 rounded border border-slate-300 text-sm">
+    `;
+  }
+  return `
+    <div class="bg-white rounded-xl shadow p-3">
+      <div class="font-bold text-sm mb-1">Câu ${idx+1}</div>
+      <div class="q-text text-base mb-2" data-math>${escapeHtml(q.text)}</div>
+      ${qImg}${body}
+    </div>
+  `;
+}
+
+function pickSingle(qId, optId) { state.currentAnswers[qId] = optId; renderQuizScreen(); }
+function pickTF(qId, stId, val) {
+  if (!state.currentAnswers[qId]) state.currentAnswers[qId] = {};
+  state.currentAnswers[qId][stId] = val;
+  renderQuizScreen();
+}
+
+// ========== SUBMIT ==========
+async function submitQuiz(skipConfirm) {
+  const quiz = state.currentQuiz;
+  if (!quiz) return;
+  if (!skipConfirm && !confirm('Nộp bài?')) return;
+
+  const total = state.currentQuestions.length;
+  let correct = 0;
+  const review = state.currentQuestions.map(q => {
+    const ans = state.currentAnswers[q.id];
+    let isCorrect = false, detail = null;
+    if (q.type === 'single') {
+      isCorrect = ans === q.correctOptionId;
+      detail = { picked: ans, correct: q.correctOptionId };
+    } else if (q.type === 'truefalse') {
+      isCorrect = q.statements.every(s => ans && ans[s.id] === s.correct);
+      detail = { picked: ans || {} };
+    } else if (q.type === 'short') {
+      const val = parseFloat(ans);
+      isCorrect = !isNaN(val) && Math.abs(val - q.correctAnswer) <= (q.tolerance || 0);
+      detail = { picked: ans, correct: q.correctAnswer };
+    }
+    if (isCorrect) correct++;
+    return { question: q, isCorrect, detail };
+  });
+
+  const score = total > 0 ? Math.round((correct / total) * (quiz.maxScore || 10) * 100) / 100 : 0;
+  state.currentResult = { score, correct, total, review };
+
+  // Lưu lên Supabase (không chặn nếu lỗi)
+  try { await insertResult(quiz.id, score, correct, total); }
+  catch (e) { console.warn('insertResult:', e); }
+
+  renderResultScreen();
+  showScreen('result');
+}
+
+// ========== RESULT ==========
+function renderResultScreen() {
+  const r = state.currentResult;
+  const quiz = state.currentQuiz;
+  if (!r || !quiz) return;
+  document.getElementById('result-quiz-name').textContent = quiz.name;
+  document.getElementById('result-score').textContent = `${r.score.toFixed(2)} / ${quiz.maxScore || 10}`;
+  document.getElementById('result-detail').innerHTML =
+    `✅ Đúng: <b class="text-green-600">${r.correct}</b> · ❌ Sai: <b class="text-red-600">${r.total - r.correct}</b> · 📝 Tổng: <b>${r.total}</b>`;
+  const c = document.getElementById('result-review');
+  c.innerHTML = r.review.map((item, i) => renderReviewItem(item, i)).join('');
+  c.querySelectorAll('[data-math]').forEach(applyMath);
+}
+
+function renderReviewItem(item, idx) {
+  const q = item.question;
+  const qImg = q.questionImage ? `<img src="${q.questionImage}" class="max-w-full my-2 rounded border" alt="">` : '';
+  let detailHtml = '';
+  if (q.type === 'single') {
+    detailHtml = q.options.map((o, oi) => {
+      const letter = 'ABCD'[oi];
+      const isC = o.id === q.correctOptionId;
+      const isP = o.id === item.detail.picked;
+      let cls = 'bg-slate-50 text-slate-700', lbl = '';
+      if (isC) { cls = 'bg-green-50 text-green-800 border border-green-300'; lbl = ' ✅ Đáp án đúng'; }
+      else if (isP) { cls = 'bg-red-50 text-red-800 border border-red-300'; lbl = ' ❌ Bạn chọn'; }
+      const oImg = o.image ? `<img src="${o.image}" class="block max-w-full mt-1 rounded" alt="">` : '';
+      return `<div class="px-2 py-1 rounded text-sm ${cls} mb-1"><span class="font-bold mr-1">${letter}.</span><span data-math>${escapeHtml(o.text)}</span><span class="font-semibold">${lbl}</span>${oImg}</div>`;
+    }).join('');
+  } else if (q.type === 'truefalse') {
+    detailHtml = q.statements.map((s, si) => {
+      const letter = 'abcd'[si];
+      const u = item.detail.picked[s.id];
+      const uStr = u === true ? 'Đúng' : u === false ? 'Sai' : '(chưa)';
+      const cStr = s.correct === true ? 'Đúng' : 'Sai';
+      const ok = u === s.correct;
+      const cls = ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800';
+      return `<div class="px-2 py-1 rounded text-sm ${cls} mb-1"><b>${letter})</b> <span data-math>${escapeHtml(s.text)}</span><br><small>Bạn: <b>${uStr}</b> · Đúng: <b>${cStr}</b> ${ok ? '✅' : '❌'}</small></div>`;
+    }).join('');
+  } else if (q.type === 'short') {
+    const u = item.detail.picked;
+    const cls = item.isCorrect ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800';
+    detailHtml = `<div class="px-2 py-1 rounded text-sm ${cls}">Bạn nhập: <b>${u != null && u !== '' ? escapeHtml(u) : '(chưa)'}</b> · Đáp án: <b>${escapeHtml(item.detail.correct)}</b> ${item.isCorrect ? '✅' : '❌'}</div>`;
+  }
+  return `
+    <div class="bg-white rounded-xl shadow p-3 border-l-4 ${item.isCorrect ? 'border-green-500' : 'border-red-500'}">
+      <div class="font-bold text-sm mb-1">Câu ${idx+1} ${item.isCorrect ? '<span class="text-green-600">✅</span>' : '<span class="text-red-600">❌</span>'}</div>
+      <div class="q-text text-sm mb-2" data-math>${escapeHtml(q.text)}</div>
+      ${qImg}${detailHtml}
+    </div>
+  `;
+}
+
+function retryQuiz() { if (state.currentQuiz) startQuiz(state.currentQuiz.id); }
+
+// ========== EVENT DELEGATION ==========
+function handleAction(action, el) {
+  switch (action) {
+    case 'go-home': renderHome(); showScreen('home'); break;
+    case 'open-admin': openAdminLogin(); break;
+    case 'admin-do-login': doAdminLogin(); break;
+    case 'new-quiz': openAdmin(null); break;
+    case 'edit-quiz': openAdmin(el.dataset.quizId); break;
+    case 'delete-quiz': deleteQuiz(el.dataset.quizId); break;
+    case 'start-quiz': startQuiz(el.dataset.quizId); break;
+    case 'admin-tab': setAdminTab(el.dataset.tab); break;
+    case 'parse-text': doParseText(); break;
+    case 'pick-pdf': document.getElementById('pdf-file').click(); break;
+
+    case 'select-correct': {
+      const qi = Number(el.dataset.qIdx);
+      const q = state.parsedQuestions[qi];
+      if (q && q.type === 'single') { q.correctOptionId = el.dataset.optId; renderAdminQuestions(); }
+      break;
+    }
+    case 'set-st-correct': {
+      const qi = Number(el.dataset.qIdx);
+      const q = state.parsedQuestions[qi];
+      if (q && q.type === 'truefalse') {
+        const st = q.statements.find(s => s.id === el.dataset.stId);
+        if (st) { st.correct = el.dataset.value === 'true'; renderAdminQuestions(); }
+      }
+      break;
+    }
+    case 'remove-question': state.parsedQuestions.splice(Number(el.dataset.qIdx), 1); renderAdminQuestions(); break;
+    case 'attach-image': {
+      const qi = Number(el.dataset.qIdx);
+      const q = state.parsedQuestions[qi];
+      if (!q) return;
+      if (state.extractedImages.length === 0) { alert('Chưa có ảnh trích từ PDF.'); return; }
+      const n = state.extractedImages.length;
+      const ans = prompt(`Nhập số thứ tự ảnh (1-${n}):`);
+      if (!ans) return;
+      const idx = parseInt(ans) - 1;
+      if (isNaN(idx) || idx < 0 || idx >= n) { alert('Số không hợp lệ'); return; }
+      const dUrl = state.extractedImages[idx];
+      if (el.dataset.target === 'question') q.questionImage = dUrl;
+      else if (el.dataset.target === 'option') { const o = q.options.find(o => o.id === el.dataset.optId); if (o) o.image = dUrl; }
+      else if (el.dataset.target === 'statement') { const s = q.statements.find(s => s.id === el.dataset.stId); if (s) s.image = dUrl; }
+      renderAdminQuestions(); break;
+    }
+    case 'detach-image': {
+      const qi = Number(el.dataset.qIdx);
+      const q = state.parsedQuestions[qi];
+      if (!q) return;
+      if (el.dataset.target === 'question') q.questionImage = null;
+      else if (el.dataset.target === 'option') { const o = q.options.find(o => o.id === el.dataset.optId); if (o) o.image = null; }
+      else if (el.dataset.target === 'statement') { const s = q.statements.find(s => s.id === el.dataset.stId); if (s) s.image = null; }
+      renderAdminQuestions(); break;
+    }
+    case 'save-quiz': saveQuizFromAdmin(); break;
+    case 'pick-single': pickSingle(el.dataset.qId, el.dataset.optId); break;
+    case 'pick-tf': pickTF(el.dataset.qId, el.dataset.stId, el.dataset.value === 'true'); break;
+    case 'submit-quiz': submitQuiz(false); break;
+    case 'retry-quiz': retryQuiz(); break;
+    default: console.warn('Unknown:', action);
+  }
+}
+
+// ========== INIT ==========
+document.addEventListener('DOMContentLoaded', function() {
+  try {
+    document.addEventListener('click', function(e) {
+      const el = e.target.closest('[data-action]');
+      if (!el) return;
+      try { handleAction(el.dataset.action, el); }
+      catch (err) { console.error(err); alert('Lỗi: ' + err.message); }
+    });
+
+    document.addEventListener('input', function(e) {
+      const t = e.target;
+      if (!t.dataset || !t.dataset.field) return;
+      try {
+        if (t.dataset.field === 'short-answer-quiz') {
+          state.currentAnswers[t.dataset.qId] = t.value; return;
+        }
+        const qi = Number(t.dataset.qIdx);
+        const q = state.parsedQuestions[qi];
+        if (!q) return;
+        if (t.dataset.field === 'q-text') q.text = t.value;
+        else if (t.dataset.field === 'opt-text') { const o = q.options.find(o => o.id === t.dataset.optId); if (o) o.text = t.value; }
+        else if (t.dataset.field === 'st-text') { const s = q.statements.find(s => s.id === t.dataset.stId); if (s) s.text = t.value; }
+        else if (t.dataset.field === 'short-answer') q.correctAnswer = t.value === '' ? null : Number(t.value);
+        else if (t.dataset.field === 'short-tolerance') q.tolerance = Number(t.value) || 0;
+      } catch (err) { console.error(err); }
+    });
+
+    document.addEventListener('input', function(e) {
+      if (e.target.id === 'home-search') renderHome();
+    });
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && e.target.id === 'admin-pwd') doAdminLogin();
+    });
+
+    document.getElementById('pdf-file').addEventListener('change', function(e) {
+      const f = e.target.files[0];
+      if (f) { doParsePDF(f); e.target.value = ''; }
+    });
+
+    const pdfTab = document.getElementById('admin-tab-pdf');
+    if (pdfTab) {
+      pdfTab.addEventListener('dragover', e => { e.preventDefault(); e.currentTarget.classList.add('bg-blue-50'); });
+      pdfTab.addEventListener('dragleave', e => e.currentTarget.classList.remove('bg-blue-50'));
+      pdfTab.addEventListener('drop', e => {
+        e.preventDefault(); e.currentTarget.classList.remove('bg-blue-50');
+        const f = e.dataTransfer.files[0];
+        if (f && f.type === 'application/pdf') doParsePDF(f);
+        else alert('Chỉ hỗ trợ PDF');
+      });
+    }
+
+    renderHome();
+    showScreen('home');
+  } catch (err) {
+    console.error('Init:', err);
+    document.body.innerHTML = `<div class="p-8 text-center text-red-600">
+      <h1 class="text-xl font-bold">Lỗi khởi tạo</h1>
+      <p>${escapeHtml(err.message)}</p></div>`;
+  }
+});
+})();
+</script>
+</body>
+</html>
